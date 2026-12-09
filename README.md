@@ -10,6 +10,26 @@ npx expo start        # scan with Expo Go, or: npx expo run:android / run:ios (m
 `.env` is already pointed at your Supabase project **TRAVELAPP** (whtyrqbmbgyospyrlznx).
 Add your Google keys to `.env` and `app.json` (Maps SDK + Places API).
 
+## Website
+The responsive Next.js website lives in `web/` as a standalone project. Install its dependencies once:
+```
+npm --prefix web ci
+```
+Create `web/.env.local` using `web/.env.example` and set your Supabase project URL and public anon key. Start and build the website with:
+```
+npm run web:dev
+npm run web:build
+npm run web:start
+```
+
+### Deploy the website to Vercel
+1. Import this GitHub repository into Vercel and set **Root Directory** to `web`.
+2. Vercel detects Next.js and reads the standalone `web/package.json` and `web/package-lock.json`; leave the framework build settings at their defaults.
+3. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to the Vercel project's Environment Variables for Preview and Production. Redeploy after changing variables.
+4. Push to GitHub. The `Web build` GitHub Actions workflow verifies pull requests and pushes to `main`; Vercel can create preview deployments for pull requests and production deployments from `main`.
+
+The Supabase anon key is intended for browser use; keep service-role and payment secrets out of `NEXT_PUBLIC_*` variables. Configure Supabase Auth's allowed redirect URLs for your Vercel production domain and preview domains.
+
 ## Supabase (already applied to the connected project)
 Tables, RLS, storage buckets (`listing-photos`, `provider-docs`), RPCs (`respond_booking`, `cancel_booking`, `scan_qr`, `get_listing_contact`),
 cron jobs (auto-decline unanswered bookings every 10 min, review requests hourly) and edge functions `init-payment` + `paystack-webhook` are live.

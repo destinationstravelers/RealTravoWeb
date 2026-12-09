@@ -7,8 +7,13 @@ node_modules/
 .expo/
 dist/
 web-build/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
 .env
 .env.*
+!.env.example
 *.jks
 *.keystore
 android/
