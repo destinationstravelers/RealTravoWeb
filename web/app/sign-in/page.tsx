@@ -37,48 +37,80 @@ export default function SignInPage() {
     }
 
     setSubmitting(true);
-    const supabase = getSupabase();
-    const result =
-      mode === "sign-in"
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-              data: {
-                first_name: firstName.trim(),
-                last_name: lastName.trim(),
-                country,
-                gender,
-                date_of_birth: dateOfBirth,
+    try {
+      const supabase = getSupabase();
+      const result =
+        mode === "sign-in"
+          ? await supabase.auth.signInWithPassword({ email, password })
+          : await supabase.auth.signUp({
+              email,
+              password,
+              options: {
+                data: {
+                  first_name: firstName.trim(),
+                  last_name: lastName.trim(),
+                  country,
+                  gender,
+                  date_of_birth: dateOfBirth,
+                },
               },
-            },
-          });
-    setSubmitting(false);
+            });
 
-    if (result.error) {
-      setError(result.error.message);
-      return;
-    }
-    if (mode === "sign-up" && !result.data.session) {
-      setMessage("Check your email to confirm your new account, then sign in.");
-      setMode("sign-in");
-      return;
-    }
-    const { data: pendingLegal, error: legalError } = await getSupabase().rpc(
-      "pending_legal",
-    );
-    if (legalError) {
-      setError(legalError.message);
-      return;
-    }
-    if (pendingLegal?.length) {
-      router.push(
-        `/consent?next=${encodeURIComponent(destination())}`,
+      if (result.error) {
+        setError(result.error.message);
+        return;
+      }
+      if (mode === "sign-up" && !result.data.session) {
+        setMessage("Check your email to confirm your new account, then sign in.");
+        setMode("sign-in");
+        return;
+      }
+      const { data: pendingLegal, error: legalError } = await supabase.rpc(
+        "pending_legal",
       );
+      if (legalError) {
+        setError(legalError.message);
+        return;
+      }
+      if (pendingLegal?.length) {
+        router.push(
+          `/consent?next=${encodeURIComponent(destination())}`,
+        );
+        return;
+      }
+      router.push(destination());
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error ? submitError.message : "Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const signInWithGoogle = async () => {
+    setError("");
+    setMessage("");
+    if (!acceptedTerms) {
+      setError("Please agree to the Terms & Privacy to continue.");
       return;
     }
-    router.push(destination());
+
+    setSubmitting(true);
+    try {
+      const callback = new URL("/auth/callback", window.location.origin);
+      callback.searchParams.set("next", destination());
+      const { error: oauthError } = await getSupabase().auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: callback.toString() },
+      });
+      if (oauthError) throw oauthError;
+    } catch (oauthError) {
+      setError(
+        oauthError instanceof Error ? oauthError.message : "Google sign-in failed.",
+      );
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -219,6 +251,20 @@ export default function SignInPage() {
                 : mode === "sign-in"
                   ? "Sign in"
                   : "Create account"}
+            </button>
+            <div className="social-divider" aria-hidden="true">
+              <span />
+              or
+              <span />
+            </div>
+            <button
+              className="google-button"
+              disabled={submitting}
+              onClick={signInWithGoogle}
+              type="button"
+            >
+              <span aria-hidden="true" className="google-mark">G</span>
+              {submitting ? "Please wait…" : "Continue with Google"}
             </button>
           </form>
           <p style={{ marginTop: 22, marginBottom: 0, color: "var(--muted)" }}>

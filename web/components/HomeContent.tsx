@@ -1,15 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { categories, categoryPhotos, imageUrl } from "../lib/categories";
+import {
+  categories,
+  categoryPhotos,
+  imageUrl,
+  type BrowsableCategory,
+} from "../lib/categories";
 import { getSupabase } from "../lib/supabase";
-import type { ListingCardData, ListingCategory } from "../lib/types";
+import type { ListingCardData } from "../lib/types";
 import ListingCard from "./ListingCard";
+import SearchSuggestionsInput from "./SearchSuggestionsInput";
 
 export default function HomeContent() {
+  const router = useRouter();
   const [listings, setListings] = useState<ListingCardData[]>([]);
   const [error, setError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchCategory, setSearchCategory] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -17,6 +27,8 @@ export default function HomeContent() {
       const { data, error: queryError } = await getSupabase()
         .from("listing_cards")
         .select("*")
+        .neq("category", "attraction")
+        .neq("category", "event")
         .order("is_prioritized", { ascending: false })
         .order("rating_avg", { ascending: false })
         .limit(18);
@@ -38,7 +50,7 @@ export default function HomeContent() {
     };
   }, []);
 
-  const imageFor = (category: ListingCategory) =>
+  const imageFor = (category: BrowsableCategory) =>
     imageUrl(listings.find((listing) => listing.category === category)?.cover) ||
     categoryPhotos[category];
 
@@ -55,16 +67,28 @@ export default function HomeContent() {
           <form className="search-panel" action="/explore">
             <div className="search-field">
               <label htmlFor="home-search">Where would you like to go?</label>
-              <input
+              <SearchSuggestionsInput
                 id="home-search"
-                name="q"
+                value={searchQuery}
+                onChange={setSearchQuery}
+                category={searchCategory || undefined}
+                onSelectTerm={(term) => {
+                  const params = new URLSearchParams({ q: term });
+                  if (searchCategory) params.set("category", searchCategory);
+                  router.push(`/explore?${params.toString()}`);
+                }}
                 placeholder="City, destination or experience"
               />
             </div>
             <div className="search-divider" />
             <div className="search-field">
               <label htmlFor="home-category">What are you looking for?</label>
-              <select id="home-category" name="category" defaultValue="">
+              <select
+                id="home-category"
+                name="category"
+                onChange={(event) => setSearchCategory(event.target.value)}
+                value={searchCategory}
+              >
                 <option value="">All experiences</option>
                 {categories.map((category) => (
                   <option value={category.key} key={category.key}>

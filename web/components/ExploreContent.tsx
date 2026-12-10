@@ -6,6 +6,7 @@ import { categories } from "../lib/categories";
 import { getSupabase } from "../lib/supabase";
 import type { ListingCardData } from "../lib/types";
 import ListingCard from "./ListingCard";
+import SearchSuggestionsInput from "./SearchSuggestionsInput";
 
 type Props = {
   initialQuery: string;
@@ -17,7 +18,9 @@ export default function ExploreContent({
   initialCategory,
 }: Props) {
   const [query, setQuery] = useState(initialQuery);
-  const [category, setCategory] = useState(initialCategory);
+  const [category, setCategory] = useState(
+    categories.some((item) => item.key === initialCategory) ? initialCategory : "",
+  );
   const [listings, setListings] = useState<ListingCardData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -30,6 +33,8 @@ export default function ExploreContent({
       let request = getSupabase()
         .from("listing_cards")
         .select("*")
+        .neq("category", "attraction")
+        .neq("category", "event")
         .order("is_prioritized", { ascending: false })
         .order("rating_avg", { ascending: false })
         .limit(60);
@@ -84,11 +89,17 @@ export default function ExploreContent({
       >
         <div className="search-field">
           <label htmlFor="explore-search">Search destinations and places</label>
-          <input
+          <SearchSuggestionsInput
             id="explore-search"
-            name="q"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
+            category={category || undefined}
+            onSelectTerm={(term) => {
+              const params = new URLSearchParams();
+              params.set("q", term);
+              if (category) params.set("category", category);
+              window.history.replaceState(null, "", `/explore?${params.toString()}`);
+            }}
             placeholder="Try a city, country or activity"
           />
         </div>

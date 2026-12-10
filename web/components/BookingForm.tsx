@@ -172,6 +172,11 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
         return;
       }
       const data = listingResult.data as ListingData;
+      if (data.category === "attraction") {
+        setError("This listing is no longer available.");
+        setLoading(false);
+        return;
+      }
       const availablePrices = (priceResult.data ?? []) as ListingPrice[];
       setListing(data);
       setPrices(availablePrices);
@@ -221,7 +226,7 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
       prices.some((price) => price.kind === "room"));
   const hasGuestBreakdown =
     !!listing &&
-    ["hotel", "resort", "campsite", "attraction"].includes(listing.category);
+    ["hotel", "resort", "campsite"].includes(listing.category);
   const adults = hasGuestBreakdown ? localAdults + foreignAdults : guestCount;
   const children = hasGuestBreakdown ? localChildren + foreignChildren : 0;
   const guests = adults + children;
@@ -495,7 +500,9 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
 
   const photo =
     imageUrl(listing.photos?.[0]) ??
-    categoryPhotos[listing.category] ??
+    categoryPhotos[
+      listing.category === "attraction" ? "hotel" : listing.category
+    ] ??
     categoryPhotos.hotel;
   const fixedDate = (
     listing.event_date ??

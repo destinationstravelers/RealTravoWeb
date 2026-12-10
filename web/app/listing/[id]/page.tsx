@@ -1,18 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { categoryName, categoryPhotos, imageUrl, money } from "../../../lib/categories";
 import { getSupabase } from "../../../lib/supabase";
-import type { ListingData, ListingPrice } from "../../../lib/types";
+import type { ListingData, ListingPrice, VenueEventData } from "../../../lib/types";
+import ShareEventButton from "../../../components/ShareEventButton";
+import SaveListingButton from "../../../components/SaveListingButton";
+import ShareListingButton from "../../../components/ShareListingButton";
+
+type ReviewData = {
+  rating: number;
+  comment: string | null;
+  created_at: string;
+};
 
 export default function ListingPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [listing, setListing] = useState<ListingData | null>(null);
   const [prices, setPrices] = useState<ListingPrice[]>([]);
+  const [events, setEvents] = useState<VenueEventData[]>([]);
+  const [reviews, setReviews] = useState<ReviewData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [eventsError, setEventsError] = useState("");
+  const [reviewsError, setReviewsError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -20,7 +34,7 @@ export default function ListingPage() {
       setLoading(true);
       setError("");
       const supabase = getSupabase();
-      const [listingResult, priceResult] = await Promise.all([
+      const [listingResult, priceResult, reviewResult] = await Promise.all([
         supabase
           .from("listings")
           .select("*, providers(business_name)")
@@ -32,16 +46,60 @@ export default function ListingPage() {
           .eq("listing_id", id)
           .eq("is_available", true)
           .order("price"),
+        supabase
+          .from("reviews")
+          .select("rating,comment,created_at")
+          .eq("listing_id", id)
+          .order("created_at", { ascending: false })
+          .limit(10),
       ]);
       if (!active) return;
       if (listingResult.error) {
         setError(listingResult.error.message);
       } else {
         const data = listingResult.data as ListingData;
+        if (data.category === "attraction") {
+          setError("This listing is no longer available.");
+          setLoading(false);
+          return;
+        }
+        if (data.category === "event") {
+          if (data.parent_listing_id) {
+            const { data: venue } = await supabase
+              .from("listing_cards")
+              .select("id,category")
+              .eq("id", data.parent_listing_id)
+              .maybeSingle();
+            if (
+              venue &&
+              ["hotel", "resort", "campsite"].includes(venue.category)
+            ) {
+              router.replace(`/listing/${venue.id}#event-${data.id}`);
+              return;
+            }
+          }
+          setError("Events are available from their hotel, resort, or campsite page.");
+          setLoading(false);
+          return;
+        }
         const photos = data.photos ?? [];
         setListing({ ...data, cover: photos[0] ?? null });
         if (priceResult.error) setError(priceResult.error.message);
         else setPrices((priceResult.data ?? []) as ListingPrice[]);
+        if (reviewResult.error) setReviewsError(reviewResult.error.message);
+        else setReviews((reviewResult.data ?? []) as ReviewData[]);
+        if (["hotel", "resort", "campsite"].includes(data.category)) {
+          const { data: eventData, error: eventQueryError } = await supabase
+            .from("listing_cards")
+            .select(
+              "id,category,title,event_date,cover,from_price,country,region,location_name",
+            )
+            .eq("parent_listing_id", id)
+            .eq("category", "event")
+            .order("event_date", { ascending: true });
+          if (eventQueryError) setEventsError(eventQueryError.message);
+          else setEvents((eventData ?? []) as VenueEventData[]);
+        }
       }
       setLoading(false);
     };
@@ -55,7 +113,14 @@ export default function ListingPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, router]);
+
+  useEffect(() => {
+    if (!events.length || !window.location.hash) return;
+    document
+      .getElementById(decodeURIComponent(window.location.hash.slice(1)))
+      ?.scrollIntoView();
+  }, [events]);
 
   if (loading) {
     return (
@@ -85,7 +150,11 @@ export default function ListingPage() {
     listing.photos?.map(imageUrl).filter((photo): photo is string => !!photo) ??
     [];
   const heroPhoto =
-    photos[0] ?? categoryPhotos[listing.category] ?? categoryPhotos.hotel;
+    photos[0] ??
+    categoryPhotos[
+      listing.category === "attraction" ? "hotel" : listing.category
+    ] ??
+    categoryPhotos.hotel;
   const otherPhotos = photos.slice(1, 3);
   const location = [
     listing.location_name,
@@ -98,6 +167,15 @@ export default function ListingPage() {
     ? Math.min(...prices.map((price) => Number(price.price)))
     : listing.from_price;
   const bookingHref = `/booking?listing=${encodeURIComponent(listing.id)}`;
+  const roomAndBasePrices = prices.filter(
+    (price) => !["activity", "facility"].includes(price.kind),
+  );
+  const detailActivities = prices.filter(
+    (price) => price.kind === "activity" && price.is_available !== false,
+  );
+  const detailFacilities = prices.filter(
+    (price) => price.kind === "facility" && price.is_available !== false,
+  );
 
   return (
     <div className="page-width content-section detail-hero">
@@ -123,9 +201,21 @@ export default function ListingPage() {
         </div>
         <div className="detail-price">
           <strong>{money(lowestPrice)}</strong>
-          <Link className="button" href={bookingHref}>
-            Request to book
-          </Link>
+          <div className="detail-cta">
+            <Link className="button" href={bookingHref}>
+              Request to book
+            </Link>
+            <Link
+              className="button button-secondary"
+              href={`/inquiry?listing=${encodeURIComponent(listing.id)}`}
+            >
+              Message host
+            </Link>
+          </div>
+          <div className="detail-actions">
+            <SaveListingButton listingId={listing.id} listingTitle={listing.title} />
+            <ShareListingButton listingId={listing.id} listingTitle={listing.title} />
+          </div>
         </div>
       </div>
       <div className="detail-columns">
@@ -139,11 +229,11 @@ export default function ListingPage() {
               </p>
             )}
           </section>
-          {prices.length > 0 && (
+          {roomAndBasePrices.length > 0 && (
             <section className="panel">
               <h2>Available options</h2>
               <div className="price-list">
-                {prices.map((price) => (
+                {roomAndBasePrices.map((price) => (
                   <div className="price-option" key={price.id}>
                     <div>
                       <strong>{price.label}</strong>
@@ -161,10 +251,150 @@ export default function ListingPage() {
               </div>
             </section>
           )}
+          {detailActivities.length > 0 && (
+            <section className="panel">
+              <h2>Activities at this place</h2>
+              <div className="detail-option-grid">
+                {detailActivities.map((activity) => {
+                  const activityPhoto =
+                    imageUrl(activity.photo_urls?.[0]) ??
+                    imageUrl(activity.photo_url);
+                  return (
+                    <article className="detail-option-card" key={activity.id}>
+                      {activityPhoto && (
+                        <img src={activityPhoto} alt="" loading="lazy" />
+                      )}
+                      <div className="detail-option-content">
+                        <h3>{activity.label}</h3>
+                        {activity.description && <p>{activity.description}</p>}
+                        <strong>{money(activity.price)} / {activity.unit.replaceAll("_", " ")}</strong>
+                        <Link
+                          className="button button-secondary"
+                          href={`/booking?listing=${encodeURIComponent(listing.id)}&price=${encodeURIComponent(activity.id)}`}
+                        >
+                          Book {activity.label}
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+          {detailFacilities.length > 0 && (
+            <section className="panel">
+              <h2>Facilities &amp; amenities</h2>
+              <div className="detail-option-grid">
+                {detailFacilities.map((facility) => {
+                  const facilityPhoto =
+                    imageUrl(facility.photo_urls?.[0]) ??
+                    imageUrl(facility.photo_url);
+                  return (
+                    <article className="detail-option-card" key={facility.id}>
+                      {facilityPhoto && (
+                        <img src={facilityPhoto} alt="" loading="lazy" />
+                      )}
+                      <div className="detail-option-content">
+                        <h3>{facility.label}</h3>
+                        {facility.description && <p>{facility.description}</p>}
+                        <strong>{money(facility.price)} / {facility.unit.replaceAll("_", " ")}</strong>
+                        <Link
+                          className="button button-secondary"
+                          href={`/booking?listing=${encodeURIComponent(listing.id)}&price=${encodeURIComponent(facility.id)}`}
+                        >
+                          View {facility.label}
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
           {!!listing.facilities?.length && (
             <section className="panel">
               <h2>What this place offers</h2>
-              <p>{listing.facilities.join(" · ")}</p>
+              <ul className="facility-list">
+                {listing.facilities.map((facility) => (
+                  <li className="facility-chip" key={facility}>{facility}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {reviewsError && (
+            <div className="message-card message-error" role="alert">
+              We couldn&apos;t load guest reviews. {reviewsError}
+            </div>
+          )}
+          <section className="panel">
+            <h2>Guest reviews</h2>
+            <p className="review-summary">
+              {Number(listing.rating_count) > 0
+                ? `★ ${Number(listing.rating_avg).toFixed(1)} from ${listing.rating_count} ${Number(listing.rating_count) === 1 ? "review" : "reviews"}`
+                : "No guest reviews yet."}
+            </p>
+            {reviews.length > 0 && (
+              <div className="review-list">
+                {reviews.map((review, index) => (
+                  <article className="review-card" key={`${review.created_at}-${index}`}>
+                    <div className="review-heading">
+                      <span aria-label={`${review.rating} out of 5 stars`}>
+                        {"★".repeat(Math.max(0, Math.min(5, review.rating)))}
+                      </span>
+                      <time dateTime={review.created_at}>
+                        {new Intl.DateTimeFormat(undefined, {
+                          dateStyle: "medium",
+                        }).format(new Date(review.created_at))}
+                      </time>
+                    </div>
+                    {review.comment && <p>{review.comment}</p>}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+          {eventsError && (
+            <div className="message-card message-error" role="alert">
+              We couldn&apos;t load events for this place. {eventsError}
+            </div>
+          )}
+          {events.length > 0 && (
+            <section className="panel" id="events">
+              <h2>Events at this place</h2>
+              <div className="event-grid">
+                {events.map((event) => (
+                  <article className="event-card" id={`event-${event.id}`} key={event.id}>
+                    <img
+                      alt=""
+                      src={imageUrl(event.cover) ?? categoryPhotos.event}
+                    />
+                    <div className="event-card-content">
+                      <h3>{event.title}</h3>
+                      <p>
+                        {event.event_date
+                          ? new Intl.DateTimeFormat(undefined, {
+                              dateStyle: "medium",
+                            }).format(new Date(event.event_date))
+                          : "Date to be announced"}
+                      </p>
+                      <strong>{money(event.from_price)}</strong>
+                      <div className="event-card-actions">
+                        <Link
+                          className="button"
+                          href={`/booking?listing=${encodeURIComponent(event.id)}`}
+                        >
+                          Book event
+                        </Link>
+                        <ShareEventButton
+                          eventTitle={event.title}
+                          sharePath={`/listing/${encodeURIComponent(listing.id)}#event-${event.id}`}
+                          venueTitle={listing.title}
+                        />
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
             </section>
           )}
           {(listing.meeting_point || listing.pickup_from_guest_location) && (

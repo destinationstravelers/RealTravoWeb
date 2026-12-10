@@ -1,12 +1,11 @@
 import type { ListingCategory } from "./types";
 
-export const categories: { key: ListingCategory; label: string }[] = [
+export type BrowsableCategory = Exclude<ListingCategory, "activity" | "event">;
+
+export const categories: { key: BrowsableCategory; label: string }[] = [
   { key: "hotel", label: "Hotels" },
   { key: "resort", label: "Resorts" },
   { key: "campsite", label: "Campsites" },
-  { key: "attraction", label: "Attractions" },
-  { key: "activity", label: "Activities" },
-  { key: "event", label: "Events" },
   { key: "guide", label: "Trips & tours" },
 ];
 
@@ -17,8 +16,6 @@ export const categoryPhotos: Record<ListingCategory, string> = {
     "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=900&q=80",
   campsite:
     "https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=900&q=80",
-  attraction:
-    "https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=900&q=80",
   activity:
     "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=80",
   event:
@@ -40,6 +37,7 @@ export function imageUrl(value: string | null | undefined) {
 }
 
 export function categoryName(category: string | null | undefined) {
+  if (category === "activity") return "Experience";
   return categories.find((item) => item.key === category)?.label ?? "Place";
 }
 

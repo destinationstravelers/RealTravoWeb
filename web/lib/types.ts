@@ -2,14 +2,15 @@ export type ListingCategory =
   | "hotel"
   | "resort"
   | "campsite"
-  | "attraction"
   | "activity"
   | "event"
   | "guide";
 
+export type ListingCategoryValue = ListingCategory | "attraction";
+
 export type ListingCardData = {
   id: string;
-  category: ListingCategory;
+  category: ListingCategoryValue;
   title: string;
   country: string | null;
   region: string | null;
@@ -38,7 +39,22 @@ export type ListingData = ListingCardData & {
   meeting_point?: string | null;
   pickup_from_guest_location?: boolean | null;
   pickup_fee?: number | null;
+  parent_listing_id?: string | null;
   providers?: { business_name: string | null } | null;
+};
+
+export type VenueEventData = Pick<
+  ListingCardData,
+  | "id"
+  | "title"
+  | "event_date"
+  | "cover"
+  | "from_price"
+  | "country"
+  | "region"
+  | "location_name"
+> & {
+  category: "event";
 };
 
 export type ListingPrice = {
@@ -54,4 +70,7 @@ export type ListingPrice = {
   available_units?: number | null;
   max_guests?: number | null;
   description?: string | null;
+  photo_url?: string | null;
+  photo_urls?: string[] | null;
+  video_url?: string | null;
 };
