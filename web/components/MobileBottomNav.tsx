@@ -9,7 +9,6 @@ const items: { href: string; label: string; icon: IconName }[] = [
   { href: "/map", label: "Map", icon: "map" },
   { href: "/saved", label: "Saved", icon: "heart" },
   { href: "/my-trips", label: "Trips", icon: "trip" },
-  { href: "/host", label: "Host", icon: "host" },
   { href: "/profile", label: "Profile", icon: "user" },
 ];
 

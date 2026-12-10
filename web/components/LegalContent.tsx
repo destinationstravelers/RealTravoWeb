@@ -67,7 +67,7 @@ export default function LegalContent({ kind }: { kind: string }) {
             <article className="panel" key={document.kind}>
               <h2>{document.title}</h2>
               {document.content && <p>{document.content}</p>}
-              <small style={{ display: "block", marginTop: 18, color: "var(--muted)" }}>
+              <small style={{ display: "block", marginTop: 11, color: "var(--muted)" }}>
                 Version {document.version} · updated{" "}
                 {new Date(document.updated_at).toLocaleDateString()}
               </small>
@@ -76,7 +76,7 @@ export default function LegalContent({ kind }: { kind: string }) {
                   className="text-link"
                   href={safeUrl}
                   rel="noreferrer"
-                  style={{ display: "inline-block", marginTop: 12 }}
+                  style={{ display: "inline-block", marginTop: 7 }}
                   target="_blank"
                 >
                   Open full document

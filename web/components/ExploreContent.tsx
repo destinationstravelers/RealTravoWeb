@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { categories } from "../lib/categories";
+import { SELECTED_COUNTRY_STORAGE_KEY } from "../lib/location-preference";
 import { getSupabase } from "../lib/supabase";
 import type { ListingCardData } from "../lib/types";
 import Icon from "./Icon";
@@ -35,6 +36,7 @@ export default function ExploreContent({
     categories.some((item) => item.key === initialCategory) ? initialCategory : "",
   );
   const [country, setCountry] = useState(initialCountry);
+  const [countryPreferenceLoaded, setCountryPreferenceLoaded] = useState(false);
   const [region, setRegion] = useState(initialRegion);
   const [listings, setListings] = useState<ListingCardData[]>([]);
   const [locationOptions, setLocationOptions] = useState<
@@ -62,6 +64,16 @@ export default function ExploreContent({
         .filter((value): value is string => !!value),
     ),
   ).sort((left, right) => left.localeCompare(right));
+
+  useEffect(() => {
+    if (initialCountry) {
+      window.localStorage.setItem(SELECTED_COUNTRY_STORAGE_KEY, initialCountry);
+    } else {
+      const savedCountry = window.localStorage.getItem(SELECTED_COUNTRY_STORAGE_KEY);
+      if (savedCountry) setCountry(savedCountry);
+    }
+    setCountryPreferenceLoaded(true);
+  }, [initialCountry]);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +106,7 @@ export default function ExploreContent({
   }, []);
 
   useEffect(() => {
+    if (!countryPreferenceLoaded) return;
     let active = true;
     const load = async () => {
       setLoading(true);
@@ -103,7 +116,7 @@ export default function ExploreContent({
         .select("*", { count: "exact" })
         .neq("category", "attraction")
         .neq("category", "event")
-        .order("is_prioritized", { ascending: false })
+        .order("rating_count", { ascending: false })
         .order("rating_avg", { ascending: false });
       if (category) request = request.eq("category", category);
       if (country) request = request.eq("country", country);
@@ -138,7 +151,7 @@ export default function ExploreContent({
     return () => {
       active = false;
     };
-  }, [category, country, page, query, region]);
+  }, [category, country, countryPreferenceLoaded, page, query, region]);
 
   const syncUrl = (updates: {
     query?: string;
@@ -191,7 +204,7 @@ export default function ExploreContent({
       <form
         className="search-panel search-panel-pill"
         action={initialView === "map" ? "/map" : "/explore"}
-        style={{ marginBottom: 15 }}
+        style={{ marginBottom: 9 }}
       >
         <div className="search-field">
           <label className="visually-hidden" htmlFor="explore-search">
@@ -249,6 +262,11 @@ export default function ExploreContent({
               onChange={(event) => {
                 const nextCountry = event.target.value;
                 setCountry(nextCountry);
+                if (nextCountry) {
+                  window.localStorage.setItem(SELECTED_COUNTRY_STORAGE_KEY, nextCountry);
+                } else {
+                  window.localStorage.removeItem(SELECTED_COUNTRY_STORAGE_KEY);
+                }
                 setRegion("");
                 setPage(1);
                 syncUrl({ country: nextCountry, region: "", page: 1 });

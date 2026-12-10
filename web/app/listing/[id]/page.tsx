@@ -138,7 +138,7 @@ export default function ListingPage() {
         <div className="message-card message-error" role="alert">
           We couldn&apos;t load this place. {error || "It may no longer be available."}
         </div>
-        <p style={{ marginTop: 18 }}>
+        <p style={{ marginTop: 11 }}>
           <Link className="text-link" href="/explore">
             Back to explore
           </Link>
@@ -231,7 +231,7 @@ export default function ListingPage() {
             <h2>About this place</h2>
             <p>{listing.description || "A lovely place to add to your next trip."}</p>
             {listing.providers?.business_name && (
-              <p style={{ marginTop: 14 }}>
+              <p style={{ marginTop: 8 }}>
                 Hosted by <strong>{listing.providers.business_name}</strong>
               </p>
             )}
@@ -260,7 +260,7 @@ export default function ListingPage() {
           )}
           {detailActivities.length > 0 && (
             <section className="panel">
-              <h2>Experiences at this place</h2>
+              <h2>Activities at this place</h2>
               <div className="detail-option-grid">
                 {detailActivities.map((activity) => {
                   const activityPhoto =
@@ -287,7 +287,7 @@ export default function ListingPage() {
                             className="button button-secondary"
                             href={`/booking?listing=${encodeURIComponent(listing.id)}&price=${encodeURIComponent(activity.id)}`}
                           >
-                            Book
+                            Request facility
                           </Link>
                         </div>
                       </div>
@@ -428,7 +428,7 @@ export default function ListingPage() {
               <h2>Meeting and pickup</h2>
               {listing.meeting_point && <p>Meet at {listing.meeting_point}.</p>}
               {listing.pickup_from_guest_location && (
-                <p style={{ marginTop: 8 }}>
+                <p style={{ marginTop: 5 }}>
                   Host-arranged pickup is available
                   {Number(listing.pickup_fee) > 0
                     ? ` for ${money(listing.pickup_fee)}.`
@@ -447,7 +447,7 @@ export default function ListingPage() {
           <Link className="button" href={bookingHref}>
             Request to book <span aria-hidden="true">→</span>
           </Link>
-          <p style={{ marginTop: 14, marginBottom: 0 }}>
+          <p style={{ marginTop: 8, marginBottom: 0 }}>
             {categoryName(listing.category)} · {location || "East Africa"}
           </p>
         </aside>

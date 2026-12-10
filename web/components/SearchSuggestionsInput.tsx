@@ -13,6 +13,8 @@ type SearchSuggestion = {
   label: string;
   category: string | null;
   listing_id: string | null;
+  activity_id?: string | null;
+  venue_title?: string | null;
   region?: string | null;
   country?: string | null;
 };
@@ -36,6 +38,8 @@ function getRows(value: unknown): SearchSuggestion[] {
       typeof row.label === "string" &&
       (row.category === null || typeof row.category === "string") &&
       (row.listing_id === null || typeof row.listing_id === "string") &&
+      (row.activity_id === undefined || row.activity_id === null || typeof row.activity_id === "string") &&
+      (row.venue_title === undefined || row.venue_title === null || typeof row.venue_title === "string") &&
       (row.region === undefined || row.region === null || typeof row.region === "string") &&
       (row.country === undefined || row.country === null || typeof row.country === "string"),
   );
@@ -156,25 +160,65 @@ export default function SearchSuggestionsInput({
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const { data, error: queryError } = await getSupabase().rpc(
-            "search_suggestions",
-            { q: term, lim: 10 },
-          );
+          const [searchResult, activityResult] = await Promise.all([
+            getSupabase().rpc("search_suggestions", { q: term, lim: 10 }),
+            getSupabase()
+              .from("listing_prices")
+              .select("id,label,listing_id,listings!inner(title,category)")
+              .eq("kind", "activity")
+              .eq("is_available", true)
+              .in("listings.category", ["hotel", "resort", "campsite"])
+              .ilike("label", `%${term}%`)
+              .limit(6),
+          ]);
           if (!active) return;
-          if (queryError) {
-            setError(queryError.message);
-            setSuggestions([]);
-            return;
-          }
-          setError("");
-          const rows = getRows(data).filter(
+          type JoinedActivity = {
+            id: string;
+            label: string;
+            listing_id: string;
+            listings:
+              | { title: string; category: string }
+              | { title: string; category: string }[]
+              | null;
+          };
+          const activityRows = ((activityResult.data ?? []) as JoinedActivity[])
+            .flatMap((activity) => {
+              const venue = Array.isArray(activity.listings)
+                ? activity.listings[0]
+                : activity.listings;
+              return venue
+                ? [{
+                    kind: "activity",
+                    label: activity.label,
+                    category: venue.category,
+                    listing_id: activity.listing_id,
+                    activity_id: activity.id,
+                    venue_title: venue.title,
+                  }]
+                : [];
+            });
+          const rows = [
+            ...getRows(searchResult.data),
+            ...activityRows,
+          ].filter(
             (suggestion) =>
               suggestion.category !== "attraction" &&
               suggestion.category !== "event" &&
-              (!category || suggestion.kind !== "listing" || suggestion.category === category),
+              (!category ||
+                !["listing", "activity"].includes(suggestion.kind) ||
+                suggestion.category === category),
           );
+          const queryError = searchResult.error || activityResult.error;
+          if (queryError) setError(queryError.message);
+          else setError("");
+          if (queryError && !rows.length) {
+            setSuggestions([]);
+            return;
+          }
           const listingIds = rows.flatMap((row) =>
-            row.kind === "listing" && row.listing_id ? [row.listing_id] : [],
+            ["listing", "activity"].includes(row.kind) && row.listing_id
+              ? [row.listing_id]
+              : [],
           );
           if (listingIds.length) {
             const { data: listingLocations, error: locationError } =
@@ -273,6 +317,12 @@ export default function SearchSuggestionsInput({
     if (!suggestion.listing_id) return;
     remember(suggestion.label);
     setOpen(false);
+    if (suggestion.activity_id) {
+      router.push(
+        `/listing/${encodeURIComponent(suggestion.listing_id)}/activity/${encodeURIComponent(suggestion.activity_id)}`,
+      );
+      return;
+    }
     router.push(`/listing/${encodeURIComponent(suggestion.listing_id)}`);
   };
 
@@ -323,9 +373,11 @@ export default function SearchSuggestionsInput({
             <span aria-hidden="true">⌖</span>
             <span className="suggestion-label">
               {suggestion.label}
-              {suggestion.category && (
+              {suggestion.activity_id ? (
+                <small>Activity at {suggestion.venue_title}</small>
+              ) : suggestion.category ? (
                 <small>{categoryName(suggestion.category)}</small>
-              )}
+              ) : null}
             </span>
             {(suggestion.region || suggestion.country) && (
               <small className="suggestion-location">
@@ -342,8 +394,14 @@ export default function SearchSuggestionsInput({
   const listingSuggestions = suggestions.filter(
     (suggestion) => suggestion.kind === "listing",
   );
+  const activitySuggestions = suggestions.filter(
+    (suggestion) => suggestion.kind === "activity",
+  );
   const placeSuggestions = suggestions
-    .filter((suggestion) => suggestion.kind !== "listing")
+    .filter(
+      (suggestion) =>
+        suggestion.kind !== "listing" && suggestion.kind !== "activity",
+    )
     .map((suggestion) => suggestion.label);
   const visibleFeatured = category
     ? featured.filter((suggestion) => suggestion.category === category)
@@ -399,6 +457,7 @@ export default function SearchSuggestionsInput({
           {value.trim().length >= 2 ? (
             <>
               {renderTerms("Locations", placeSuggestions, "⌖")}
+              {renderListings("Activities", activitySuggestions)}
               {renderListings("Places and experiences", listingSuggestions)}
               {!hasSuggestions && (
                 <p className="suggestion-empty">

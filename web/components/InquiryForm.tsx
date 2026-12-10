@@ -174,7 +174,7 @@ export default function InquiryForm({ listingId }: { listingId: string }) {
           {sent ? (
             <div className="message-card" role="status">
               Your inquiry was sent. Track its status in your messages.
-              <p style={{ marginTop: 16 }}>
+              <p style={{ marginTop: 10 }}>
                 <Link className="text-link" href="/messages">View messages</Link>
                 {" · "}
                 <Link className="text-link" href={`/listing/${listing.id}`}>Return to the listing</Link>

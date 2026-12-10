@@ -267,7 +267,7 @@ export default function SignInPage() {
               {submitting ? "Please wait…" : "Continue with Google"}
             </button>
           </form>
-          <p style={{ marginTop: 22, marginBottom: 0, color: "var(--muted)" }}>
+          <p style={{ marginTop: 13, marginBottom: 0, color: "var(--muted)" }}>
             {mode === "sign-in" ? "New to RealTravo?" : "Already have an account?"}{" "}
             <button
               className="text-link"

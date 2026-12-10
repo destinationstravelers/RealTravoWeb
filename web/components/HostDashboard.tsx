@@ -18,11 +18,26 @@ type HostListing = {
 };
 
 type HostBooking = {
+  id: string;
   listing_id: string;
   total: number;
   commission: number;
   status: string;
   payment_status: string;
+  guests: number;
+  start_date: string | null;
+  created_at: string;
+  listings:
+    | { title: string }
+    | { title: string }[]
+    | null;
+  booking_items: {
+    label: string;
+    listing_prices:
+      | { kind: string }
+      | { kind: string }[]
+      | null;
+  }[] | null;
 };
 
 type HostInquiry = {
@@ -60,7 +75,9 @@ export default function HostDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [inquiryError, setInquiryError] = useState("");
+  const [bookingError, setBookingError] = useState("");
   const [respondingId, setRespondingId] = useState("");
+  const [respondingBookingId, setRespondingBookingId] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -108,8 +125,9 @@ export default function HostDashboard() {
         const [bookingResult, inquiryResult] = await Promise.all([
           supabase
             .from("bookings")
-            .select("listing_id,total,commission,status,payment_status")
-            .in("listing_id", listingIds),
+            .select("id,listing_id,total,commission,status,payment_status,guests,start_date,created_at,listings(title),booking_items(label,listing_prices(kind))")
+            .in("listing_id", listingIds)
+            .order("created_at", { ascending: false }),
           supabase
             .from("inquiries")
             .select("id,listing_id,kind,visit_date,visit_time,guests,urgent,offered_price,note,created_at,status,listings(title)")

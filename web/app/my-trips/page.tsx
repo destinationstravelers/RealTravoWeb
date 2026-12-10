@@ -106,7 +106,7 @@ export default function MyTripsPage() {
                       {" · "}Booking #{trip.id.slice(0, 8)}
                     </p>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                     <span className="status-pill">{trip.status}</span>
                     <span className="status-pill">{trip.payment_status}</span>
                   </div>

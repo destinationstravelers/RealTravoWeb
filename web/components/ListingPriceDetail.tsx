@@ -117,7 +117,7 @@ export default function ListingPriceDetail({
       <ImageSlideshow images={photoList} title={item.label} />
       <div className="price-detail-summary">
         <div>
-          <span className="eyebrow">{kind === "activity" ? "Experience at this place" : "Place facility"}</span>
+          <span className="eyebrow">{kind === "activity" ? "Activity at this place" : "Facility at this place"}</span>
           <h1>{item.label}</h1>
           <p>
             Available at{" "}
@@ -133,7 +133,7 @@ export default function ListingPriceDetail({
         <div className="price-detail-booking">
           <strong>{money(item.price)} <small>/ {item.unit.replaceAll("_", " ")}</small></strong>
           <Link className="button" href={bookingHref}>
-            {kind === "activity" ? "Book experience" : "Book this facility"}
+            {kind === "activity" ? "Book activity" : "Request facility booking"}
           </Link>
         </div>
       </div>
@@ -143,7 +143,9 @@ export default function ListingPriceDetail({
       </section>
       <div className="mobile-booking-bar price-detail-mobile-booking">
         <div><small>From</small><strong>{money(item.price)}</strong></div>
-        <Link className="button" href={bookingHref}>Book now</Link>
+        <Link className="button" href={bookingHref}>
+          {kind === "activity" ? "Book now" : "Request"}
+        </Link>
       </div>
     </div>
   );

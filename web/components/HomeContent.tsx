@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   categories,
+  categoryName,
   categoryPhotos,
   imageUrl,
+  money,
   type BrowsableCategory,
 } from "../lib/categories";
+import { SELECTED_COUNTRY_STORAGE_KEY } from "../lib/location-preference";
 import { getSupabase } from "../lib/supabase";
 import type { ListingCardData } from "../lib/types";
 import Icon, { type IconName } from "./Icon";
@@ -22,41 +25,153 @@ const categoryIcons: Record<BrowsableCategory, IconName> = {
   guide: "guide",
 };
 
+type ActivityVenue = {
+  id: string;
+  title: string;
+  category: string;
+  country: string | null;
+  region: string | null;
+  location_name: string | null;
+  photos: string[] | null;
+};
+
+type ActivityCardData = {
+  id: string;
+  listing_id: string;
+  label: string;
+  description: string | null;
+  price: number;
+  unit: string;
+  photo_urls: string[] | null;
+  listings: ActivityVenue | ActivityVenue[] | null;
+};
+
+const activitySelect =
+  "id,listing_id,label,description,price,unit,photo_urls,listings!inner(id,title,category,country,region,location_name,photos)";
+
+async function loadActivityCards(listingIds?: string[]) {
+  if (listingIds && listingIds.length === 0) return [];
+  let request = getSupabase()
+    .from("listing_prices")
+    .select(activitySelect)
+    .eq("kind", "activity")
+    .eq("is_available", true)
+    .in("listings.category", ["hotel", "resort", "campsite"])
+    .eq("listings.status", "approved")
+    .is("listings.deleted_at", null);
+  if (listingIds) request = request.in("listing_id", listingIds);
+  const { data, error } = await request.order("label").limit(1000);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ActivityCardData[];
+}
+
+function getActivityVenue(activity: ActivityCardData) {
+  return Array.isArray(activity.listings)
+    ? activity.listings[0] ?? null
+    : activity.listings;
+}
+
+function ActivityCard({ activity, venue }: {
+  activity: ActivityCardData;
+  venue: ActivityVenue;
+}) {
+  const location = [venue.location_name, venue.region, venue.country]
+    .filter(Boolean)
+    .join(", ");
+  const photo =
+    imageUrl(activity.photo_urls?.[0]) ??
+    imageUrl(venue.photos?.[0]) ??
+    categoryPhotos.activity;
+
+  return (
+    <article className="activity-card">
+      <Link
+        className="activity-card-link"
+        href={`/listing/${encodeURIComponent(venue.id)}/activity/${encodeURIComponent(activity.id)}`}
+      >
+        <img alt="" loading="lazy" src={photo} />
+        <div className="activity-card-content">
+          <span className="activity-type">Activity</span>
+          <span className="activity-venue">
+            {categoryName(venue.category)} · {venue.title}
+          </span>
+          <h3>{activity.label}</h3>
+          <p>{activity.description || `Available at ${venue.title}.`}</p>
+          {location && <small>{location}</small>}
+          <strong>{money(activity.price)} / {activity.unit.replaceAll("_", " ")}</strong>
+        </div>
+      </Link>
+    </article>
+  );
+}
+
 export default function HomeContent() {
   const router = useRouter();
   const [listings, setListings] = useState<ListingCardData[]>([]);
+  const [listingsLoading, setListingsLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [nearbyListings, setNearbyListings] = useState<ListingCardData[] | null>(
-    null,
-  );
-  const [nearbyLoading, setNearbyLoading] = useState(false);
-  const [nearbyError, setNearbyError] = useState("");
+  const [featuredCountry, setFeaturedCountry] = useState("");
+  const [activities, setActivities] = useState<ActivityCardData[]>([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(true);
+  const [activitiesError, setActivitiesError] = useState("");
+  const [nearbyActivities, setNearbyActivities] = useState<ActivityCardData[]>([]);
+  const nearbyLookupStarted = useRef(false);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data, error: queryError } = await getSupabase()
+      const preferredCountry =
+        window.localStorage.getItem(SELECTED_COUNTRY_STORAGE_KEY) ?? "";
+      setFeaturedCountry(preferredCountry);
+      let request = getSupabase()
         .from("listing_cards")
         .select("*")
         .neq("category", "attraction")
         .neq("category", "event")
-        .order("is_prioritized", { ascending: false })
-        .order("rating_avg", { ascending: false })
-        .limit(18);
-        if (!active) return;
-        if (queryError) {
-          setError(queryError.message);
-          return;
-        }
-        setListings((data ?? []) as ListingCardData[]);
+        .order("rating_count", { ascending: false })
+        .order("rating_avg", { ascending: false });
+      if (preferredCountry) request = request.eq("country", preferredCountry);
+      const { data, error: queryError } = await request.limit(18);
+      if (!active) return;
+      if (queryError) {
+        setError(queryError.message);
+        setListingsLoading(false);
+        return;
+      }
+      setListings((data ?? []) as ListingCardData[]);
+      setListingsLoading(false);
     };
     load().catch((loadError: unknown) => {
       if (!active) return;
       setError(
         loadError instanceof Error ? loadError.message : "Please try again.",
       );
+      setListingsLoading(false);
     });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadActivityCards()
+      .then((data) => {
+        if (active) setActivities(data);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setActivitiesError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Activities could not be loaded.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setActivitiesLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -66,14 +181,10 @@ export default function HomeContent() {
     imageUrl(listings.find((listing) => listing.category === category)?.cover) ||
     categoryPhotos[category];
 
-  const findNearby = () => {
-    setNearbyError("");
-    setNearbyListings(null);
-    if (!navigator.geolocation) {
-      setNearbyError("Location is not available in this browser.");
-      return;
-    }
-    setNearbyLoading(true);
+  useEffect(() => {
+    if (!navigator.geolocation || nearbyLookupStarted.current) return;
+    nearbyLookupStarted.current = true;
+    let active = true;
     navigator.geolocation.getCurrentPosition(
       async ({ coords }) => {
         try {
@@ -82,39 +193,51 @@ export default function HomeContent() {
             {
               p_lat: coords.latitude,
               p_lng: coords.longitude,
-              p_radius_km: 300,
+              p_radius_km: 50,
               lim: 30,
             },
           );
           if (nearbyQueryError) throw new Error(nearbyQueryError.message);
-          setNearbyListings(
-            ((data ?? []) as ListingCardData[]).filter(
-              (listing) =>
-                listing.category !== "attraction" &&
-                listing.category !== "event",
-            ),
+          const venueIds = ((data ?? []) as ListingCardData[])
+            .filter((listing) =>
+              ["hotel", "resort", "campsite"].includes(listing.category),
+            )
+            .map((listing) => listing.id);
+          const activityCards = await loadActivityCards(venueIds);
+          const venueOrder = new Map(
+            venueIds.map((listingId, index) => [listingId, index]),
           );
+          activityCards.sort(
+            (left, right) =>
+              (venueOrder.get(left.listing_id) ?? Number.MAX_SAFE_INTEGER) -
+              (venueOrder.get(right.listing_id) ?? Number.MAX_SAFE_INTEGER),
+          );
+          if (active) setNearbyActivities(activityCards);
         } catch (nearbyQueryError) {
-          setNearbyError(
-            nearbyQueryError instanceof Error
-              ? nearbyQueryError.message
-              : "Nearby places could not be loaded.",
-          );
-        } finally {
-          setNearbyLoading(false);
+          if (active) {
+            console.error("Nearby activities could not be loaded.", nearbyQueryError);
+          }
         }
       },
-      (locationError) => {
-        setNearbyError(
-          locationError.code === locationError.PERMISSION_DENIED
-            ? "Allow location access to find places near you."
-            : "Your location could not be found. Try again.",
-        );
-        setNearbyLoading(false);
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+      () => undefined,
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
     );
-  };
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const renderActivityCards = (items: ActivityCardData[]) =>
+    items.map((activity) => {
+      const venue = getActivityVenue(activity);
+      return venue ? (
+        <ActivityCard
+          activity={activity}
+          key={activity.id}
+          venue={venue}
+        />
+      ) : null;
+    });
 
   return (
     <>
@@ -189,51 +312,59 @@ export default function HomeContent() {
         </div>
       </section>
 
-      <section className="section section-white" id="nearby">
+      <section className="section section-white" id="activities">
         <div className="page-width">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">A little closer to you</span>
-              <h2>Places near you</h2>
-              <p>Find top-rated stays and experiences around your location.</p>
+              <span className="eyebrow">Things to do</span>
+              <h2>All activities</h2>
+              <p>Browse activities offered by hotels, resorts, and campsites.</p>
             </div>
-            <button
-              className="button button-secondary nearby-button"
-              disabled={nearbyLoading}
-              onClick={findNearby}
-              type="button"
-            >
-              {nearbyLoading ? "Finding places…" : "Use my location"}
-            </button>
           </div>
-          {nearbyError && (
+          {activitiesError ? (
             <div className="message-card message-error" role="alert">
-              {nearbyError}
+              We couldn&apos;t load activities. {activitiesError}
             </div>
+          ) : activitiesLoading ? (
+            <div className="empty-state" aria-live="polite">
+              Loading activities…
+            </div>
+          ) : activities.length ? (
+            <div className="activity-grid">{renderActivityCards(activities)}</div>
+          ) : (
+            <div className="empty-state">No activities are available yet.</div>
           )}
-          {nearbyListings?.length ? (
-            <div className="listing-rail">
-              {nearbyListings.map((listing) => (
-                <ListingCard item={listing} key={listing.id} />
-              ))}
-            </div>
-          ) : nearbyListings && !nearbyError ? (
-            <div className="empty-state">No nearby places found yet.</div>
-          ) : !nearbyError ? (
-            <p className="nearby-prompt">
-              Choose “Use my location” to see nearby recommendations.
-            </p>
-          ) : null}
         </div>
       </section>
+
+      {nearbyActivities.length > 0 && (
+        <section className="section section-white" id="nearby-activities">
+          <div className="page-width">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">A little closer to you</span>
+                <h2>Activities near you</h2>
+                <p>Discover venue activities around your location.</p>
+              </div>
+            </div>
+            <div className="activity-rail">
+              {renderActivityCards(nearbyActivities)}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="section" id="featured">
         <div className="page-width">
           <div className="section-heading">
             <div>
               <span className="eyebrow">Worth the journey</span>
-              <h2>All places</h2>
-              <p>Browse stays, campsites, and tours in one place.</p>
+              <h2>
+                {featuredCountry
+                  ? `Top rated in ${featuredCountry}`
+                  : "Top rated places"}
+              </h2>
+              <p>Popular places, ranked by review count and rating.</p>
             </div>
             <Link className="text-link" href="/explore">
               See all places <span aria-hidden="true">→</span>
@@ -243,15 +374,21 @@ export default function HomeContent() {
             <div className="message-card message-error" role="alert">
               We couldn&apos;t load places right now. {error}
             </div>
+          ) : listingsLoading ? (
+            <div className="empty-state" aria-live="polite">
+              Loading top-rated places…
+            </div>
           ) : listings.length ? (
-            <div className="listing-rail">
+            <div className="listing-grid">
               {listings.map((listing) => (
                 <ListingCard item={listing} key={listing.id} />
               ))}
             </div>
           ) : (
-            <div className="empty-state" aria-live="polite">
-              Loading places to explore…
+            <div className="empty-state">
+              {featuredCountry
+                ? `No reviewed places are available in ${featuredCountry} yet.`
+                : "No places are available yet."}
             </div>
           )}
         </div>

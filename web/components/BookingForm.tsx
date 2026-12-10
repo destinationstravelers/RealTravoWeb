@@ -391,6 +391,7 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
         .insert({
           user_id: userId,
           listing_id: listing.id,
+          status: "pending",
           guests,
           adults,
           children,
@@ -468,7 +469,7 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
         <div className="message-card message-error" role="alert">
           {error}
         </div>
-        <p style={{ marginTop: 16 }}>
+        <p style={{ marginTop: 10 }}>
           <Link className="text-link" href="/explore">
             Back to explore
           </Link>
@@ -483,8 +484,9 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
           <span className="eyebrow">Request received</span>
           <h1>Your trip is taking shape.</h1>
           <p className="form-intro">
-            Your request for <strong>{listing.title}</strong> has been sent to
-            the host. You can follow its status in My trips.
+            {selectedPrices.some((price) => price.kind === "facility")
+              ? <>Your facility booking request for <strong>{listing.title}</strong> is pending host approval. You can follow its status in My trips.</>
+              : <>Your request for <strong>{listing.title}</strong> has been sent to the host. You can follow its status in My trips.</>}
           </p>
           <p className="form-intro">
             Booking reference: <strong>{bookingId}</strong>
@@ -546,8 +548,8 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
               display: "grid",
               gridTemplateColumns: "110px 1fr",
               alignItems: "center",
-              gap: 15,
-              marginBottom: 24,
+              gap: 9,
+              marginBottom: 14,
             }}
           >
             <img
@@ -557,15 +559,15 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
             />
             <div>
               <span className="eyebrow">{categoryName(listing.category)}</span>
-              <h2 style={{ margin: "0 0 5px", fontSize: 18 }}>{listing.title}</h2>
-              <span style={{ color: "var(--muted)", fontSize: 13 }}>
+              <h2 style={{ margin: "0 0 3px", fontSize: 11 }}>{listing.title}</h2>
+              <span style={{ color: "var(--muted)", fontSize: 10 }}>
                 {listing.location_name || listing.region}
                 {listing.country ? `, ${listing.country}` : ""}
               </span>
             </div>
           </div>
 
-          <section className="panel" style={{ marginBottom: 18 }}>
+          <section className="panel" style={{ marginBottom: 11 }}>
             <h2>Choose options</h2>
             {prices.length ? (
               prices.map((price) => {
@@ -724,7 +726,7 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
               <section className="panel">
                 <h2>Meeting and pickup</h2>
                 {listing.meeting_point && (
-                  <p style={{ marginBottom: 12 }}>
+                  <p style={{ marginBottom: 7 }}>
                     Meeting point: {listing.meeting_point}
                   </p>
                 )}
@@ -739,7 +741,7 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
                       <span>Request host pickup from my location</span>
                     </label>
                     {pickup && (
-                      <div className="form-field" style={{ marginTop: 12 }}>
+                      <div className="form-field" style={{ marginTop: 7 }}>
                         <label htmlFor="pickup-location">Pickup location</label>
                         <input
                           id="pickup-location"
@@ -791,9 +793,9 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
               ? `${selectedPrices.length} option${selectedPrices.length === 1 ? "" : "s"} selected`
               : "Choose the options you need"}
           </p>
-          <div style={{ borderTop: "1px solid rgb(255 255 255 / 25%)", paddingTop: 16 }}>
+          <div style={{ borderTop: "1px solid rgb(255 255 255 / 25%)", paddingTop: 10 }}>
             {offer && discount > 0 && (
-              <div className="price-row" style={{ marginBottom: 8 }}>
+              <div className="price-row" style={{ marginBottom: 5 }}>
                 <span style={{ color: "rgb(255 255 255 / 78%)" }}>{offer.title}</span>
                 <strong>−{money(discount)}</strong>
               </div>
@@ -805,7 +807,7 @@ export default function BookingForm({ listingId, initialPriceId }: Props) {
               <strong>{money(total)}</strong>
             </div>
           </div>
-          <p style={{ marginTop: 20 }}>
+          <p style={{ marginTop: 12 }}>
             Your request will be sent to the host. Payment is handled after the
             host responds.
           </p>

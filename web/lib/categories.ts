@@ -37,8 +37,16 @@ export function imageUrl(value: string | null | undefined) {
 }
 
 export function categoryName(category: string | null | undefined) {
-  if (category === "activity") return "Experience";
-  return categories.find((item) => item.key === category)?.label ?? "Place";
+  const names: Record<string, string> = {
+    activity: "Activity",
+    campsite: "Campsite",
+    event: "Event",
+    facility: "Facility",
+    guide: "Tour guide",
+    hotel: "Hotel",
+    resort: "Resort",
+  };
+  return category ? names[category] ?? "Place" : "Place";
 }
 
 export function money(value: number | string | null | undefined) {

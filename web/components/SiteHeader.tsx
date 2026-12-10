@@ -181,7 +181,7 @@ export default function SiteHeader() {
                     ? `Notifications, ${unreadCount} unread`
                     : "Notifications"
                 }
-                className="header-icon-link"
+                className="header-icon-link header-notification-link"
                 href="/notifications"
               >
                 <Icon name="bell" />
@@ -224,7 +224,7 @@ export default function SiteHeader() {
                 ? `Notifications, ${unreadCount} unread`
                 : "Notifications"
             }
-            className="header-icon-link"
+            className="header-icon-link header-notification-link"
             href="/notifications"
           >
             <Icon name="bell" />
@@ -236,7 +236,7 @@ export default function SiteHeader() {
           </Link>
           <Link
             aria-label="Profile"
-            className="header-icon-link"
+            className="header-icon-link header-profile-link"
             href={signedIn ? "/profile" : "/sign-in?next=%2Fprofile"}
           >
             <Icon name="user" />
@@ -257,14 +257,9 @@ export default function SiteHeader() {
               </button>
             </>
           ) : (
-            <>
-              <Link className="header-link" href="/sign-in">
-                Sign in
-              </Link>
-              <Link className="button" href="/sign-in">
-                Join RealTravo
-              </Link>
-            </>
+            <Link className="button header-auth-button" href="/sign-in">
+              Sign in / Join
+            </Link>
           )}
         </div>
           </>
