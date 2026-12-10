@@ -14,6 +14,8 @@ export type IconName =
   | "hotel"
   | "resort"
   | "camp"
+  | "bed"
+  | "campfire"
   | "guide"
   | "chevron-left"
   | "chevron-right"
@@ -90,6 +92,18 @@ export default function Icon({ name, filled = false, ...props }: Props) {
       </>
     ),
     camp: <path d="m3 20 9-16 9 16H3Zm9-16v16m-4-7h8" />,
+    bed: (
+      <>
+        <path d="M3 18V7m18 11v-6a2 2 0 0 0-2-2H8a3 3 0 0 0-3 3v5M3 14h18M3 21v-3m18 3v-3" />
+        <path d="M7 11h2" />
+      </>
+    ),
+    campfire: (
+      <>
+        <path d="M12 17c3 0 5-2 5-5 0-2-1-4-3-6 0 3-2 4-2 4s0-3-2-5c0 3-3 5-3 8a5 5 0 0 0 5 4Z" />
+        <path d="m7 20 10 2m0-2L7 22" />
+      </>
+    ),
     guide: (
       <>
         <circle cx="12" cy="12" r="9" />

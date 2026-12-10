@@ -2622,15 +2622,15 @@ h3,
 
   .category-card {
     min-width: 0;
-    min-height: 68px;
+    min-height: 82px;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 5px 3px;
-    background-color: #fff;
+    gap: 5px;
+    border: 0;
+    border-radius: 0;
+    padding: 4px 1px;
+    background-color: transparent;
     background-image: none !important;
     color: var(--ink);
     text-align: center;
@@ -2642,24 +2642,47 @@ h3,
 
   .category-card-icon {
     display: grid;
-    width: 24px;
-    height: 24px;
-    flex: 0 0 24px;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
     place-items: center;
-    border-radius: 6px;
-    background: var(--brand-soft);
-    color: var(--brand);
+    border: 1px solid;
+    border-radius: 50%;
+  }
+
+  .category-card[data-category="hotel"] .category-card-icon {
+    border-color: #c6d3ed;
+    background: #e6ecf8;
+    color: #3d6db3;
+  }
+
+  .category-card[data-category="resort"] .category-card-icon {
+    border-color: #e8cbd3;
+    background: #f7e8ec;
+    color: #bd536b;
+  }
+
+  .category-card[data-category="campsite"] .category-card-icon {
+    border-color: #c4dece;
+    background: #e3f0e8;
+    color: #328657;
+  }
+
+  .category-card[data-category="guide"] .category-card-icon {
+    border-color: #bfdddf;
+    background: #e0f1f2;
+    color: #198c94;
   }
 
   .category-card-icon svg {
-    width: 15px;
-    height: 15px;
+    width: 24px;
+    height: 24px;
   }
 
   .category-card-copy {
     min-width: 0;
-    font-size: 9px;
-    line-height: 1.15;
+    font-size: 10px;
+    line-height: 1.2;
   }
 
   .category-card small {

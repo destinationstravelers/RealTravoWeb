@@ -40,6 +40,15 @@ type HostBooking = {
   }[] | null;
 };
 
+function isFacilityBooking(booking: HostBooking) {
+  return booking.booking_items?.some((item) => {
+    const price = Array.isArray(item.listing_prices)
+      ? item.listing_prices[0]
+      : item.listing_prices;
+    return price?.kind === "facility";
+  }) ?? false;
+}
+
 type HostInquiry = {
   id: string;
   listing_id: string;
@@ -206,6 +215,37 @@ export default function HostDashboard() {
     }
   };
 
+  const respondToFacilityBooking = async (id: string, accepted: boolean) => {
+    setBookingError("");
+    setRespondingBookingId(id);
+    try {
+      const { error: responseError } = await getSupabase().rpc(
+        "respond_booking",
+        { p_booking: id, p_accept: accepted, p_reason: null },
+      );
+      if (responseError) throw new Error(responseError.message);
+      setBookings((current) =>
+        current.map((booking) =>
+          booking.id === id
+            ? { ...booking, status: accepted ? "accepted" : "declined" }
+            : booking,
+        ),
+      );
+    } catch (responseError) {
+      setBookingError(
+        responseError instanceof Error
+          ? responseError.message
+          : "Could not respond to the facility booking.",
+      );
+    } finally {
+      setRespondingBookingId("");
+    }
+  };
+
+  const pendingFacilityBookings = bookings.filter(
+    (booking) => booking.status === "pending" && isFacilityBooking(booking),
+  );
+
   return (
     <div className="page-width content-section">
       <div className="page-intro">
@@ -247,6 +287,72 @@ export default function HostDashboard() {
               <span>Bookings</span>
               <strong>{bookings.length}</strong>
             </article>
+          </section>
+          <section className="host-listings" id="facility-bookings">
+            <div className="section-heading">
+              <div>
+                <h2>Facility booking approvals</h2>
+                <p>Facility requests stay pending until you approve or decline them.</p>
+              </div>
+            </div>
+            {bookingError && (
+              <div className="message-card message-error" role="alert">{bookingError}</div>
+            )}
+            {pendingFacilityBookings.length ? (
+              <div className="host-listing-list">
+                {pendingFacilityBookings.map((booking) => {
+                  const listing = Array.isArray(booking.listings)
+                    ? booking.listings[0]
+                    : booking.listings;
+                  const facilities = (booking.booking_items ?? [])
+                    .filter((item) => {
+                      const price = Array.isArray(item.listing_prices)
+                        ? item.listing_prices[0]
+                        : item.listing_prices;
+                      return price?.kind === "facility";
+                    })
+                    .map((item) => item.label);
+                  return (
+                    <article className="trip-card" key={booking.id}>
+                      <div>
+                        <h3>{listing?.title || "Your listing"}</h3>
+                        <p>
+                          {facilities.join(", ")} · {booking.start_date || "Date to be confirmed"} · {booking.guests} guests
+                        </p>
+                        <p>
+                          Total: {new Intl.NumberFormat("en", {
+                            style: "currency",
+                            currency: "USD",
+                            maximumFractionDigits: 0,
+                          }).format(Number(booking.total))}
+                        </p>
+                      </div>
+                      <div className="host-inquiry-actions">
+                        <span className="status-pill">Pending approval</span>
+                        <button
+                          className="button button-secondary"
+                          disabled={!!respondingBookingId}
+                          onClick={() => void respondToFacilityBooking(booking.id, true)}
+                          type="button"
+                        >
+                          {respondingBookingId === booking.id ? "Approving…" : "Approve"}
+                        </button>
+                        <button
+                          className="button button-secondary"
+                          disabled={!!respondingBookingId}
+                          onClick={() => void respondToFacilityBooking(booking.id, false)}
+                          type="button"
+                        >
+                          {respondingBookingId === booking.id ? "Responding…" : "Decline"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="empty-state">No facility bookings need approval.</div>
+            )}
           </section>
           <section className="host-listings" id="listings">
             <div className="section-heading">

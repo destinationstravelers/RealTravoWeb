@@ -19,9 +19,9 @@ import ListingCard from "./ListingCard";
 import SearchSuggestionsInput from "./SearchSuggestionsInput";
 
 const categoryIcons: Record<BrowsableCategory, IconName> = {
-  hotel: "hotel",
-  resort: "resort",
-  campsite: "camp",
+  hotel: "bed",
+  resort: "home",
+  campsite: "campfire",
   guide: "guide",
 };
 
@@ -293,6 +293,7 @@ export default function HomeContent() {
             {categories.map((category) => (
               <Link
                 className="category-card"
+                data-category={category.key}
                 href={`/explore?category=${category.key}`}
                 key={category.key}
                 style={{
