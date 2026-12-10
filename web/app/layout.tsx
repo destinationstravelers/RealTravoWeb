@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import AppProviders from "../components/AppProviders";
+import MobileBottomNav from "../components/MobileBottomNav";
 import SiteHeader from "../components/SiteHeader";
+import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 const siteOrigin =
@@ -56,6 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <AppProviders>
           <SiteHeader />
           <main>{children}</main>
+          <MobileBottomNav />
           <footer className="site-footer">
             <div className="page-width footer-inner">
               <a className="footer-brand" href="/">

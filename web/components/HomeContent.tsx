@@ -11,15 +11,27 @@ import {
 } from "../lib/categories";
 import { getSupabase } from "../lib/supabase";
 import type { ListingCardData } from "../lib/types";
+import Icon, { type IconName } from "./Icon";
 import ListingCard from "./ListingCard";
 import SearchSuggestionsInput from "./SearchSuggestionsInput";
+
+const categoryIcons: Record<BrowsableCategory, IconName> = {
+  hotel: "hotel",
+  resort: "resort",
+  campsite: "camp",
+  guide: "guide",
+};
 
 export default function HomeContent() {
   const router = useRouter();
   const [listings, setListings] = useState<ListingCardData[]>([]);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchCategory, setSearchCategory] = useState("");
+  const [nearbyListings, setNearbyListings] = useState<ListingCardData[] | null>(
+    null,
+  );
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -54,6 +66,56 @@ export default function HomeContent() {
     imageUrl(listings.find((listing) => listing.category === category)?.cover) ||
     categoryPhotos[category];
 
+  const findNearby = () => {
+    setNearbyError("");
+    setNearbyListings(null);
+    if (!navigator.geolocation) {
+      setNearbyError("Location is not available in this browser.");
+      return;
+    }
+    setNearbyLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        try {
+          const { data, error: nearbyQueryError } = await getSupabase().rpc(
+            "top_rated_near",
+            {
+              p_lat: coords.latitude,
+              p_lng: coords.longitude,
+              p_radius_km: 300,
+              lim: 30,
+            },
+          );
+          if (nearbyQueryError) throw new Error(nearbyQueryError.message);
+          setNearbyListings(
+            ((data ?? []) as ListingCardData[]).filter(
+              (listing) =>
+                listing.category !== "attraction" &&
+                listing.category !== "event",
+            ),
+          );
+        } catch (nearbyQueryError) {
+          setNearbyError(
+            nearbyQueryError instanceof Error
+              ? nearbyQueryError.message
+              : "Nearby places could not be loaded.",
+          );
+        } finally {
+          setNearbyLoading(false);
+        }
+      },
+      (locationError) => {
+        setNearbyError(
+          locationError.code === locationError.PERMISSION_DENIED
+            ? "Allow location access to find places near you."
+            : "Your location could not be found. Try again.",
+        );
+        setNearbyLoading(false);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+    );
+  };
+
   return (
     <>
       <section className="hero">
@@ -64,41 +126,24 @@ export default function HomeContent() {
             From a quiet stay to a day full of adventure, discover trusted
             places and experiences in one place.
           </p>
-          <form className="search-panel" action="/explore">
+          <form className="search-panel search-panel-pill" action="/explore">
             <div className="search-field">
-              <label htmlFor="home-search">Where would you like to go?</label>
+              <label className="visually-hidden" htmlFor="home-search">
+                Where would you like to go?
+              </label>
               <SearchSuggestionsInput
                 id="home-search"
                 value={searchQuery}
                 onChange={setSearchQuery}
-                category={searchCategory || undefined}
                 onSelectTerm={(term) => {
-                  const params = new URLSearchParams({ q: term });
-                  if (searchCategory) params.set("category", searchCategory);
-                  router.push(`/explore?${params.toString()}`);
+                  router.push(`/explore?${new URLSearchParams({ q: term })}`);
                 }}
                 placeholder="City, destination or experience"
               />
             </div>
-            <div className="search-divider" />
-            <div className="search-field">
-              <label htmlFor="home-category">What are you looking for?</label>
-              <select
-                id="home-category"
-                name="category"
-                onChange={(event) => setSearchCategory(event.target.value)}
-                value={searchCategory}
-              >
-                <option value="">All experiences</option>
-                {categories.map((category) => (
-                  <option value={category.key} key={category.key}>
-                    {category.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button className="button button-accent" type="submit">
-              Explore places <span aria-hidden="true">→</span>
+            <button aria-label="Search places" className="button button-accent" type="submit">
+              <Icon name="search" />
+              <span>Search</span>
             </button>
           </form>
           <div className="trust-row" aria-label="RealTravo benefits">
@@ -131,8 +176,11 @@ export default function HomeContent() {
                   backgroundImage: `linear-gradient(180deg, rgb(8 28 18 / 3%) 15%, rgb(8 28 18 / 60%) 100%), url("${imageFor(category.key)}")`,
                 }}
               >
-                <span>
-                  {category.label}
+                <span aria-hidden="true" className="category-card-icon">
+                  <Icon name={categoryIcons[category.key]} />
+                </span>
+                <span className="category-card-copy">
+                  <span className="category-card-title">{category.label}</span>
                   <small>Discover places and experiences</small>
                 </span>
               </Link>
@@ -141,13 +189,51 @@ export default function HomeContent() {
         </div>
       </section>
 
+      <section className="section section-white" id="nearby">
+        <div className="page-width">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">A little closer to you</span>
+              <h2>Places near you</h2>
+              <p>Find top-rated stays and experiences around your location.</p>
+            </div>
+            <button
+              className="button button-secondary nearby-button"
+              disabled={nearbyLoading}
+              onClick={findNearby}
+              type="button"
+            >
+              {nearbyLoading ? "Finding places…" : "Use my location"}
+            </button>
+          </div>
+          {nearbyError && (
+            <div className="message-card message-error" role="alert">
+              {nearbyError}
+            </div>
+          )}
+          {nearbyListings?.length ? (
+            <div className="listing-rail">
+              {nearbyListings.map((listing) => (
+                <ListingCard item={listing} key={listing.id} />
+              ))}
+            </div>
+          ) : nearbyListings && !nearbyError ? (
+            <div className="empty-state">No nearby places found yet.</div>
+          ) : !nearbyError ? (
+            <p className="nearby-prompt">
+              Choose “Use my location” to see nearby recommendations.
+            </p>
+          ) : null}
+        </div>
+      </section>
+
       <section className="section" id="featured">
         <div className="page-width">
           <div className="section-heading">
             <div>
               <span className="eyebrow">Worth the journey</span>
-              <h2>Places to put on your list</h2>
-              <p>Get inspired by guest favourites and local discoveries.</p>
+              <h2>All places</h2>
+              <p>Browse stays, campsites, and tours in one place.</p>
             </div>
             <Link className="text-link" href="/explore">
               See all places <span aria-hidden="true">→</span>
@@ -158,8 +244,8 @@ export default function HomeContent() {
               We couldn&apos;t load places right now. {error}
             </div>
           ) : listings.length ? (
-            <div className="listing-grid">
-              {listings.slice(0, 6).map((listing) => (
+            <div className="listing-rail">
+              {listings.map((listing) => (
                 <ListingCard item={listing} key={listing.id} />
               ))}
             </div>

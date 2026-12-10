@@ -3,7 +3,13 @@ import ExploreContent from "../../components/ExploreContent";
 import { categories } from "../../lib/categories";
 
 type Props = {
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    country?: string;
+    region?: string;
+    page?: string;
+  }>;
 };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -37,6 +43,9 @@ export default async function ExplorePage({ searchParams }: Props) {
     <ExploreContent
       initialQuery={params.q ?? ""}
       initialCategory={params.category ?? ""}
+      initialCountry={params.country ?? ""}
+      initialRegion={params.region ?? ""}
+      initialPage={Math.max(1, Number(params.page) || 1)}
     />
   );
 }

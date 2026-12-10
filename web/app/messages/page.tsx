@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getSupabase } from "../../lib/supabase";
+import Pagination from "../../components/Pagination";
+
+const PAGE_SIZE = 10;
 
 type GuestInquiry = {
   id: string;
@@ -25,12 +28,16 @@ type GuestInquiry = {
 export default function MessagesPage() {
   const router = useRouter();
   const [messages, setMessages] = useState<GuestInquiry[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     const load = async () => {
+      setLoading(true);
+      setError("");
       const supabase = getSupabase();
       const { data: sessionData, error: sessionError } =
         await supabase.auth.getSession();
@@ -40,14 +47,18 @@ export default function MessagesPage() {
         router.replace(`/sign-in?next=${encodeURIComponent("/messages")}`);
         return;
       }
-      const { data, error: queryError } = await supabase
+      const { data, error: queryError, count } = await supabase
         .from("inquiries")
         .select("id,listing_id,kind,visit_date,visit_time,guests,urgent,note,status,created_at,listings(title)")
         .eq("guest_id", user.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
       if (!active) return;
       if (queryError) setError(queryError.message);
-      else setMessages((data ?? []) as GuestInquiry[]);
+      else {
+        setMessages((data ?? []) as GuestInquiry[]);
+        setTotal(count ?? 0);
+      }
       setLoading(false);
     };
 
@@ -61,7 +72,7 @@ export default function MessagesPage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [page, router]);
 
   return (
     <div className="page-width content-section">
@@ -77,7 +88,8 @@ export default function MessagesPage() {
           We couldn&apos;t load your messages. {error}
         </div>
       ) : messages.length ? (
-        <div className="trip-list">
+        <>
+          <div className="trip-list">
           {messages.map((message) => {
             const listing = Array.isArray(message.listings)
               ? message.listings[0]
@@ -100,7 +112,13 @@ export default function MessagesPage() {
               </article>
             );
           })}
-        </div>
+          </div>
+          <Pagination
+            page={page}
+            pageCount={Math.ceil(total / PAGE_SIZE)}
+            onPageChange={setPage}
+          />
+        </>
       ) : (
         <div className="empty-state">
           You haven&apos;t messaged a host yet.{" "}

@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { categories } from "../lib/categories";
+import Icon from "./Icon";
 import { getSupabase } from "../lib/supabase";
 
 export default function SiteHeader() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const isListingDetail = pathname.startsWith("/listing/");
   const [signedIn, setSignedIn] = useState(false);
+  const [profileId, setProfileId] = useState("");
+  const [unreadCount, setUnreadCount] = useState(0);
   const [authError, setAuthError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -24,13 +31,18 @@ export default function SiteHeader() {
       const supabase = getSupabase();
       supabase.auth
         .getSession()
-        .then(({ data }) => {
-          if (active) setSignedIn(!!data.session);
+        .then(({ data, error }) => {
+          if (error) throw error;
+          if (active) {
+            setSignedIn(!!data.session);
+            setProfileId(data.session?.user.id ?? "");
+          }
         })
         .catch(reportError);
       const { data } = supabase.auth.onAuthStateChange((_event, session) => {
         if (active) {
           setSignedIn(!!session);
+          setProfileId(session?.user.id ?? "");
           setAuthError("");
         }
       });
@@ -44,6 +56,74 @@ export default function SiteHeader() {
       unsubscribe?.();
     };
   }, []);
+
+  useEffect(() => {
+    if (!profileId) {
+      setUnreadCount(0);
+      return;
+    }
+
+    let active = true;
+    const supabase = getSupabase();
+    const refresh = async () => {
+      const { count, error } = await supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", profileId)
+        .eq("read", false);
+      if (error) throw error;
+      if (active) setUnreadCount(count ?? 0);
+    };
+    void refresh().catch((error: unknown) => {
+      if (active) {
+        setAuthError(
+          error instanceof Error
+            ? error.message
+            : "Notifications are unavailable.",
+        );
+      }
+    });
+    const channel = supabase
+      .channel(`header-notifications-${profileId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${profileId}`,
+        },
+        () => {
+          void refresh().catch((error: unknown) => {
+            if (active) {
+              setAuthError(
+                error instanceof Error
+                  ? error.message
+                  : "Notifications are unavailable.",
+              );
+            }
+          });
+        },
+      )
+      .subscribe();
+    const interval = window.setInterval(() => {
+      void refresh().catch((error: unknown) => {
+        if (active) {
+          setAuthError(
+            error instanceof Error
+              ? error.message
+              : "Notifications are unavailable.",
+          );
+        }
+      });
+    }, 60000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      void supabase.removeChannel(channel);
+    };
+  }, [profileId]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -74,10 +154,47 @@ export default function SiteHeader() {
     }
   };
 
+  const goBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push("/explore");
+  };
+
   return (
     <>
-    <header className="site-header">
-      <div className="page-width header-inner">
+    <header className={`site-header${isListingDetail ? " detail-site-header" : ""}`}>
+      <div className={`page-width header-inner${isListingDetail ? " detail-header-inner" : ""}`}>
+        {isListingDetail ? (
+          <>
+            <button
+              aria-label="Go back"
+              className="detail-back-button"
+              onClick={goBack}
+              type="button"
+            >
+              <Icon name="chevron-left" />
+            </button>
+            <span aria-hidden="true" className="detail-header-spacer" />
+            <div className="header-utilities">
+              <Link
+                aria-label={
+                  unreadCount
+                    ? `Notifications, ${unreadCount} unread`
+                    : "Notifications"
+                }
+                className="header-icon-link"
+                href="/notifications"
+              >
+                <Icon name="bell" />
+                {unreadCount > 0 && (
+                  <span className="notification-badge">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                )}
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
         <button
           aria-controls="site-drawer"
           aria-expanded={drawerOpen}
@@ -95,10 +212,36 @@ export default function SiteHeader() {
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
           <Link href="/explore">Explore</Link>
+          <Link href="/map">Map</Link>
           <a href="/#categories">Categories</a>
           <a href="/#featured">Featured places</a>
           <Link href="/become-a-host">Become a host</Link>
         </nav>
+        <div className="header-utilities">
+          <Link
+            aria-label={
+              unreadCount
+                ? `Notifications, ${unreadCount} unread`
+                : "Notifications"
+            }
+            className="header-icon-link"
+            href="/notifications"
+          >
+            <Icon name="bell" />
+            {unreadCount > 0 && (
+              <span className="notification-badge">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </Link>
+          <Link
+            aria-label="Profile"
+            className="header-icon-link"
+            href={signedIn ? "/profile" : "/sign-in?next=%2Fprofile"}
+          >
+            <Icon name="user" />
+          </Link>
+        </div>
         <div className="header-actions">
           {signedIn ? (
             <>
@@ -124,6 +267,8 @@ export default function SiteHeader() {
             </>
           )}
         </div>
+          </>
+        )}
       </div>
       {authError && (
         <p className="header-error" role="alert">
@@ -161,6 +306,7 @@ export default function SiteHeader() {
             <p className="drawer-group-title">Explore</p>
             <Link href="/" onClick={() => setDrawerOpen(false)}>Home</Link>
             <Link href="/explore" onClick={() => setDrawerOpen(false)}>All places</Link>
+            <Link href="/map" onClick={() => setDrawerOpen(false)}>Map</Link>
             <Link href="/#categories" onClick={() => setDrawerOpen(false)}>Categories</Link>
             <Link href="/#featured" onClick={() => setDrawerOpen(false)}>Featured places</Link>
             <p className="drawer-group-title">Browse by category</p>
@@ -177,6 +323,8 @@ export default function SiteHeader() {
             <Link href="/saved" onClick={() => setDrawerOpen(false)}>Saved places</Link>
             <Link href="/my-trips" onClick={() => setDrawerOpen(false)}>Bookings &amp; trips</Link>
             <Link href="/messages" onClick={() => setDrawerOpen(false)}>Messages</Link>
+            <Link href="/notifications" onClick={() => setDrawerOpen(false)}>Notifications</Link>
+            <Link href="/profile" onClick={() => setDrawerOpen(false)}>Profile</Link>
             {signedIn ? (
               <>
                 <button

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Icon from "./Icon";
 
 export default function ShareListingButton({
   listingId,
@@ -49,7 +50,7 @@ export default function ShareListingButton({
         }}
         type="button"
       >
-        <span aria-hidden="true">↗</span>
+        <Icon name="share" />
         {showLabel && <span>Share</span>}
       </button>
       {status && <span className="listing-action-error" role="status">{status}</span>}

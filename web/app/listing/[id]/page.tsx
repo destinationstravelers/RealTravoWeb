@@ -9,6 +9,7 @@ import type { ListingData, ListingPrice, VenueEventData } from "../../../lib/typ
 import ShareEventButton from "../../../components/ShareEventButton";
 import SaveListingButton from "../../../components/SaveListingButton";
 import ShareListingButton from "../../../components/ShareListingButton";
+import ImageSlideshow from "../../../components/ImageSlideshow";
 
 type ReviewData = {
   rating: number;
@@ -155,7 +156,6 @@ export default function ListingPage() {
       listing.category === "attraction" ? "hotel" : listing.category
     ] ??
     categoryPhotos.hotel;
-  const otherPhotos = photos.slice(1, 3);
   const location = [
     listing.location_name,
     listing.region,
@@ -163,13 +163,18 @@ export default function ListingPage() {
   ]
     .filter(Boolean)
     .join(", ");
-  const lowestPrice = prices.length
-    ? Math.min(...prices.map((price) => Number(price.price)))
-    : listing.from_price;
-  const bookingHref = `/booking?listing=${encodeURIComponent(listing.id)}`;
   const roomAndBasePrices = prices.filter(
     (price) => !["activity", "facility"].includes(price.kind),
   );
+  const pricesForStartingRate = roomAndBasePrices.length
+    ? roomAndBasePrices
+    : prices;
+  const lowestPrice = pricesForStartingRate.length
+    ? Math.min(...pricesForStartingRate.map((price) => Number(price.price)))
+    : listing.from_price;
+  const hasBookablePrice =
+    lowestPrice != null && Number.isFinite(Number(lowestPrice));
+  const bookingHref = `/booking?listing=${encodeURIComponent(listing.id)}`;
   const detailActivities = prices.filter(
     (price) => price.kind === "activity" && price.is_available !== false,
   );
@@ -179,16 +184,10 @@ export default function ListingPage() {
 
   return (
     <div className="page-width content-section detail-hero">
-      <div className="detail-gallery">
-        <img src={heroPhoto} alt={listing.title} />
-        {otherPhotos.length > 0 && (
-          <div className="detail-side-photos">
-            {otherPhotos.map((photo) => (
-              <img src={photo} alt={`${listing.title} view`} key={photo} />
-            ))}
-          </div>
-        )}
-      </div>
+      <ImageSlideshow
+        images={photos.length ? photos : [heroPhoto]}
+        title={listing.title}
+      />
       <div className="detail-summary">
         <div>
           <span className="eyebrow">{categoryName(listing.category)}</span>
@@ -261,12 +260,13 @@ export default function ListingPage() {
           )}
           {detailActivities.length > 0 && (
             <section className="panel">
-              <h2>Activities at this place</h2>
+              <h2>Experiences at this place</h2>
               <div className="detail-option-grid">
                 {detailActivities.map((activity) => {
                   const activityPhoto =
                     imageUrl(activity.photo_urls?.[0]) ??
-                    imageUrl(activity.photo_url);
+                    imageUrl(activity.photo_url) ??
+                    categoryPhotos.activity;
                   return (
                     <article className="detail-option-card" key={activity.id}>
                       {activityPhoto && (
@@ -276,12 +276,20 @@ export default function ListingPage() {
                         <h3>{activity.label}</h3>
                         {activity.description && <p>{activity.description}</p>}
                         <strong>{money(activity.price)} / {activity.unit.replaceAll("_", " ")}</strong>
-                        <Link
-                          className="button button-secondary"
-                          href={`/booking?listing=${encodeURIComponent(listing.id)}&price=${encodeURIComponent(activity.id)}`}
-                        >
-                          Book {activity.label}
-                        </Link>
+                        <div className="detail-option-actions">
+                          <Link
+                            className="text-link"
+                            href={`/listing/${encodeURIComponent(listing.id)}/activity/${encodeURIComponent(activity.id)}`}
+                          >
+                            View details
+                          </Link>
+                          <Link
+                            className="button button-secondary"
+                            href={`/booking?listing=${encodeURIComponent(listing.id)}&price=${encodeURIComponent(activity.id)}`}
+                          >
+                            Book
+                          </Link>
+                        </div>
                       </div>
                     </article>
                   );
@@ -296,7 +304,9 @@ export default function ListingPage() {
                 {detailFacilities.map((facility) => {
                   const facilityPhoto =
                     imageUrl(facility.photo_urls?.[0]) ??
-                    imageUrl(facility.photo_url);
+                    imageUrl(facility.photo_url) ??
+                    imageUrl(listing.cover) ??
+                    categoryPhotos.hotel;
                   return (
                     <article className="detail-option-card" key={facility.id}>
                       {facilityPhoto && (
@@ -306,12 +316,20 @@ export default function ListingPage() {
                         <h3>{facility.label}</h3>
                         {facility.description && <p>{facility.description}</p>}
                         <strong>{money(facility.price)} / {facility.unit.replaceAll("_", " ")}</strong>
-                        <Link
-                          className="button button-secondary"
-                          href={`/booking?listing=${encodeURIComponent(listing.id)}&price=${encodeURIComponent(facility.id)}`}
-                        >
-                          View {facility.label}
-                        </Link>
+                        <div className="detail-option-actions">
+                          <Link
+                            className="text-link"
+                            href={`/listing/${encodeURIComponent(listing.id)}/facility/${encodeURIComponent(facility.id)}`}
+                          >
+                            View details
+                          </Link>
+                          <Link
+                            className="button button-secondary"
+                            href={`/booking?listing=${encodeURIComponent(listing.id)}&price=${encodeURIComponent(facility.id)}`}
+                          >
+                            Book
+                          </Link>
+                        </div>
                       </div>
                     </article>
                   );
@@ -434,6 +452,15 @@ export default function ListingPage() {
           </p>
         </aside>
       </div>
+      {hasBookablePrice && (
+        <div className="mobile-booking-bar">
+          <div>
+            <small>From</small>
+            <strong>{money(lowestPrice)}</strong>
+          </div>
+          <Link className="button" href={bookingHref}>Book now</Link>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { categoryName } from "../lib/categories";
 import { getSupabase } from "../lib/supabase";
+import Icon from "./Icon";
 
 const RECENT_SEARCH_KEY = "realtravo:recent-searches:v1";
 
@@ -12,6 +13,8 @@ type SearchSuggestion = {
   label: string;
   category: string | null;
   listing_id: string | null;
+  region?: string | null;
+  country?: string | null;
 };
 
 type Props = {
@@ -32,7 +35,9 @@ function getRows(value: unknown): SearchSuggestion[] {
       typeof row.kind === "string" &&
       typeof row.label === "string" &&
       (row.category === null || typeof row.category === "string") &&
-      (row.listing_id === null || typeof row.listing_id === "string"),
+      (row.listing_id === null || typeof row.listing_id === "string") &&
+      (row.region === undefined || row.region === null || typeof row.region === "string") &&
+      (row.country === undefined || row.country === null || typeof row.country === "string"),
   );
 }
 
@@ -133,6 +138,15 @@ export default function SearchSuggestionsInput({
   }, [open]);
 
   useEffect(() => {
+    if (!open || !window.matchMedia("(max-width: 680px)").matches) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  useEffect(() => {
     const term = value.trim();
     if (!open || term.length < 2) {
       setSuggestions([]);
@@ -153,14 +167,42 @@ export default function SearchSuggestionsInput({
             return;
           }
           setError("");
-          setSuggestions(
-            getRows(data).filter(
-              (suggestion) =>
-                suggestion.category !== "attraction" &&
-                suggestion.category !== "event" &&
-                (!category || suggestion.kind !== "listing" || suggestion.category === category),
-            ),
+          const rows = getRows(data).filter(
+            (suggestion) =>
+              suggestion.category !== "attraction" &&
+              suggestion.category !== "event" &&
+              (!category || suggestion.kind !== "listing" || suggestion.category === category),
           );
+          const listingIds = rows.flatMap((row) =>
+            row.kind === "listing" && row.listing_id ? [row.listing_id] : [],
+          );
+          if (listingIds.length) {
+            const { data: listingLocations, error: locationError } =
+              await getSupabase()
+                .from("listing_cards")
+                .select("id,region,country")
+                .in("id", listingIds);
+            if (!active) return;
+            if (locationError) {
+              setError(locationError.message);
+              setSuggestions(rows);
+              return;
+            }
+            const locationsById = new Map(
+              (listingLocations ?? []).map((listing) => [
+                listing.id,
+                { region: listing.region, country: listing.country },
+              ]),
+            );
+            setSuggestions(
+              rows.map((row) => ({
+                ...row,
+                ...(row.listing_id ? locationsById.get(row.listing_id) : {}),
+              })),
+            );
+          } else {
+            setSuggestions(rows);
+          }
         } catch (queryError) {
           if (active) {
             setError(
@@ -285,6 +327,13 @@ export default function SearchSuggestionsInput({
                 <small>{categoryName(suggestion.category)}</small>
               )}
             </span>
+            {(suggestion.region || suggestion.country) && (
+              <small className="suggestion-location">
+                {[suggestion.region, suggestion.country]
+                  .filter(Boolean)
+                  .join(", ")}
+              </small>
+            )}
           </button>
         ))}
       </section>
@@ -306,24 +355,41 @@ export default function SearchSuggestionsInput({
 
   return (
     <div className="search-suggest-anchor">
-      <input
-        autoComplete="off"
-        id={id}
-        name="q"
-        ref={inputRef}
-        aria-controls={`${id}-suggestions`}
-        onBlur={() => window.setTimeout(() => setOpen(false), 120)}
-        onChange={(event) => onChange(event.target.value)}
-        onFocus={() => setOpen(true)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setOpen(false);
-        }}
-        placeholder={placeholder}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={open}
-        value={value}
-      />
+      <div className="search-input-row">
+        <div className="search-input-wrap">
+          <Icon name="search" />
+          <input
+            autoComplete="off"
+            id={id}
+            name="q"
+            ref={inputRef}
+            aria-controls={`${id}-suggestions`}
+            onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+            onChange={(event) => onChange(event.target.value)}
+            onFocus={() => setOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setOpen(false);
+            }}
+            placeholder={placeholder}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={open}
+            value={value}
+          />
+        </div>
+        {open && (
+          <button
+            className="search-cancel"
+            onClick={() => {
+              setOpen(false);
+              inputRef.current?.blur();
+            }}
+            type="button"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
       {open && (
         <div
           className="search-suggestion-panel"

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useWishlist } from "./WishlistProvider";
+import Icon from "./Icon";
 
 export default function SaveListingButton({
   listingId,
@@ -48,7 +49,13 @@ export default function SaveListingButton({
         }}
         type="button"
       >
-        <span aria-hidden="true">{saving ? "…" : saved ? "♥" : "♡"}</span>
+        <Icon
+          aria-hidden="true"
+          className={saving ? "icon-saving" : ""}
+          filled={saved}
+          name="heart"
+        />
+        {saving && <span className="visually-hidden">Saving</span>}
         {showLabel && <span>{saved ? "Saved" : "Save"}</span>}
       </button>
       {message && <span className="listing-action-error" role="status">{message}</span>}

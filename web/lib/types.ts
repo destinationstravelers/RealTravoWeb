@@ -19,6 +19,8 @@ export type ListingCardData = {
   rating_avg: number | null;
   rating_count: number | null;
   from_price: number | null;
+  lat?: number | null;
+  lng?: number | null;
   event_date?: string | null;
   facilities?: string[] | null;
 };

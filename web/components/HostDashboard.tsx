@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getSupabase } from "../lib/supabase";
+import Pagination from "./Pagination";
+
+const PAGE_SIZE = 8;
 
 type HostListing = {
   id: string;
@@ -52,6 +55,8 @@ export default function HostDashboard() {
   const [listings, setListings] = useState<HostListing[]>([]);
   const [bookings, setBookings] = useState<HostBooking[]>([]);
   const [inquiries, setInquiries] = useState<HostInquiry[]>([]);
+  const [listingsPage, setListingsPage] = useState(1);
+  const [inquiriesPage, setInquiriesPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [inquiryError, setInquiryError] = useState("");
@@ -232,7 +237,9 @@ export default function HostDashboard() {
             </div>
             {listings.length ? (
               <div className="host-listing-list">
-                {listings.map((listing) => (
+                {listings
+                  .slice((listingsPage - 1) * PAGE_SIZE, listingsPage * PAGE_SIZE)
+                  .map((listing) => (
                   <article className="trip-card" key={listing.id}>
                     <div>
                       <h3>{listing.title}</h3>
@@ -240,11 +247,16 @@ export default function HostDashboard() {
                     </div>
                     <span className="status-pill">{listing.status}</span>
                   </article>
-                ))}
+                  ))}
               </div>
             ) : (
               <div className="empty-state">You haven&apos;t published a listing yet.</div>
             )}
+            <Pagination
+              page={listingsPage}
+              pageCount={Math.ceil(listings.length / PAGE_SIZE)}
+              onPageChange={setListingsPage}
+            />
           </section>
           <section className="host-listings" id="inquiries">
             <div className="section-heading">
@@ -255,7 +267,9 @@ export default function HostDashboard() {
             )}
             {inquiries.length ? (
               <div className="host-listing-list">
-                {inquiries.map((inquiry) => {
+                {inquiries
+                  .slice((inquiriesPage - 1) * PAGE_SIZE, inquiriesPage * PAGE_SIZE)
+                  .map((inquiry) => {
                   const listing = Array.isArray(inquiry.listings)
                     ? inquiry.listings[0]
                     : inquiry.listings;
@@ -301,11 +315,16 @@ export default function HostDashboard() {
                       </div>
                     </article>
                   );
-                })}
+                  })}
               </div>
             ) : (
               <div className="empty-state">No guest messages yet.</div>
             )}
+            <Pagination
+              page={inquiriesPage}
+              pageCount={Math.ceil(inquiries.length / PAGE_SIZE)}
+              onPageChange={setInquiriesPage}
+            />
           </section>
         </>
       )}
