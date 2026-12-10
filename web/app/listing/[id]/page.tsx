@@ -213,8 +213,16 @@ export default function ListingPage() {
             </Link>
           </div>
           <div className="detail-actions">
-            <SaveListingButton listingId={listing.id} listingTitle={listing.title} />
-            <ShareListingButton listingId={listing.id} listingTitle={listing.title} />
+            <SaveListingButton
+              listingId={listing.id}
+              listingTitle={listing.title}
+              showLabel
+            />
+            <ShareListingButton
+              listingId={listing.id}
+              listingTitle={listing.title}
+              showLabel
+            />
           </div>
         </div>
       </div>

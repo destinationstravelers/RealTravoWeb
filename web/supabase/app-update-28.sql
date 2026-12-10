@@ -60,8 +60,8 @@ begin
   select * into inquiry_row from public.inquiries where id = p_id for update;
   if inquiry_row.id is null then raise exception 'Inquiry not found'; end if;
   select owner_id into listing_owner from public.listings where id = inquiry_row.listing_id;
-  if listing_owner <> auth.uid() and not public.is_admin() then raise exception 'Not allowed'; end if;
-  if inquiry_row.status <> 'pending' then raise exception 'Inquiry already handled'; end if;
+  if listing_owner is distinct from auth.uid() and not public.is_admin() then raise exception 'Not allowed'; end if;
+  if inquiry_row.status is distinct from 'pending' then raise exception 'Inquiry already handled'; end if;
   update public.inquiries
     set status = case when p_accept then 'accepted' else 'declined' end
     where id = p_id;

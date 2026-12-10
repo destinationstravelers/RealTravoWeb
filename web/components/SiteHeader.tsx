@@ -176,6 +176,7 @@ export default function SiteHeader() {
             <p className="drawer-group-title">Your account</p>
             <Link href="/saved" onClick={() => setDrawerOpen(false)}>Saved places</Link>
             <Link href="/my-trips" onClick={() => setDrawerOpen(false)}>Bookings &amp; trips</Link>
+            <Link href="/messages" onClick={() => setDrawerOpen(false)}>Messages</Link>
             {signedIn ? (
               <>
                 <button

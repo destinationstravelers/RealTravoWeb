@@ -164,7 +164,7 @@ export default function HostDashboard() {
         "respond_inquiry_web",
         { p_id: id, p_accept: accepted },
       );
-      if (responseError) throw responseError;
+      if (responseError) throw new Error(responseError.message);
       setInquiries((current) =>
         current.map((inquiry) =>
           inquiry.id === id

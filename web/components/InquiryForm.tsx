@@ -48,6 +48,11 @@ export default function InquiryForm({ listingId }: { listingId: string }) {
   useEffect(() => {
     let active = true;
     const load = async () => {
+      if (!listingId) {
+        setError("Choose a place before messaging a host.");
+        setLoading(false);
+        return;
+      }
       const supabase = getSupabase();
       const { data: sessionData, error: sessionError } =
         await supabase.auth.getSession();
@@ -94,6 +99,14 @@ export default function InquiryForm({ listingId }: { listingId: string }) {
     if (!listing) return;
     setError("");
     const numericOffer = offeredPrice.trim() ? Number(offeredPrice) : null;
+    if (date < localDateValue()) {
+      setError("Choose a date that has not passed.");
+      return;
+    }
+    if (!Number.isInteger(guests) || guests < 1 || guests > 500) {
+      setError("Enter a guest count between 1 and 500.");
+      return;
+    }
     if (numericOffer !== null && (!Number.isFinite(numericOffer) || numericOffer < 0)) {
       setError("Enter a valid offered price.");
       return;
@@ -160,12 +173,11 @@ export default function InquiryForm({ listingId }: { listingId: string }) {
           <h1>Ask about {listing.title}</h1>
           {sent ? (
             <div className="message-card" role="status">
-              Your inquiry was sent. The host will reply within{" "}
-              {urgent ? "6" : "12"} hours.
+              Your inquiry was sent. Track its status in your messages.
               <p style={{ marginTop: 16 }}>
-                <Link className="text-link" href={`/listing/${listing.id}`}>
-                  Return to the listing
-                </Link>
+                <Link className="text-link" href="/messages">View messages</Link>
+                {" · "}
+                <Link className="text-link" href={`/listing/${listing.id}`}>Return to the listing</Link>
               </p>
             </div>
           ) : (

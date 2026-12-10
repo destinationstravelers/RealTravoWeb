@@ -5,9 +5,11 @@ import { useState } from "react";
 export default function ShareListingButton({
   listingId,
   listingTitle,
+  showLabel = false,
 }: {
   listingId: string;
   listingTitle: string;
+  showLabel?: boolean;
 }) {
   const [status, setStatus] = useState("");
 
@@ -48,6 +50,7 @@ export default function ShareListingButton({
         type="button"
       >
         <span aria-hidden="true">↗</span>
+        {showLabel && <span>Share</span>}
       </button>
       {status && <span className="listing-action-error" role="status">{status}</span>}
     </span>

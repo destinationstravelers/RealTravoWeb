@@ -6,9 +6,11 @@ import { useWishlist } from "./WishlistProvider";
 export default function SaveListingButton({
   listingId,
   listingTitle,
+  showLabel = false,
 }: {
   listingId: string;
   listingTitle: string;
+  showLabel?: boolean;
 }) {
   const { ids, error: wishlistError, toggle } = useWishlist();
   const [error, setError] = useState("");
@@ -47,6 +49,7 @@ export default function SaveListingButton({
         type="button"
       >
         <span aria-hidden="true">{saving ? "…" : saved ? "♥" : "♡"}</span>
+        {showLabel && <span>{saved ? "Saved" : "Save"}</span>}
       </button>
       {message && <span className="listing-action-error" role="status">{message}</span>}
     </span>
